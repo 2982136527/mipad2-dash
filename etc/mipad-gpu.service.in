@@ -1,0 +1,28 @@
+[Unit]
+Description=Mi Pad 2 local DRM dashboard
+Documentation=file:@PREFIX@/share/doc/mipad2-dash/README.md
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/mipad2-dash/config.env
+ExecStart=@PREFIX@/bin/mipad-gpu-dash
+WorkingDirectory=/var/lib/mipad2-dash
+StateDirectory=mipad2-dash
+StateDirectoryMode=0700
+RuntimeDirectory=mipad2-dash
+RuntimeDirectoryMode=0700
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=control-group
+# Do not automatically unbind fbcon, change audio mixers, or enable charging control.
+# Hardware access is required; PrivateDevices must not be enabled.
+
+[Install]
+WantedBy=multi-user.target
