@@ -1,0 +1,12 @@
+#!/bin/sh
+# Debian 13 preview dependencies. Does not enable or start desktop services.
+set -eu
+[ "$(id -u)" -eq 0 ] || { printf '%s\n' 'Run dependency installation as root' >&2; exit 1; }
+exec apt-get install --no-install-recommends \
+  sway swaybg wayfire squeekboard foot thunar mousepad xdg-user-dirs grim wayland-utils libnotify-bin \
+  qt6-base-dev qt6-declarative-dev qt6-wayland qt6-svg-plugins layer-shell-qt \
+  liblayershellqtinterface-dev qml6-module-qtquick \
+  qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+  qml6-module-qtquick-window qml6-module-qtquick-effects qml6-module-qtqml-workerscript \
+  libglib2.0-dev cmake ninja-build pkg-config wayfire-dev \
+  adwaita-icon-theme fonts-dejavu-core

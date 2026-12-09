@@ -1,0 +1,24 @@
+#!/bin/bash
+# Per-app defaults that keep third-party windows inside the desktop's visual
+# language. Idempotent: it only touches settings that are still at the toolkit
+# default or smaller than a usable tablet size, so a user's own choice wins.
+set -Eeuo pipefail
+
+have_gsettings() {
+  command -v gsettings >/dev/null 2>&1 || return 1
+  [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || return 1
+}
+
+# Mousepad opens 640x480 by default and sizes itself to the file; widen it once
+# so the editor is usable on the tablet and matches the other windows.
+if have_gsettings && timeout 5 gsettings list-schemas 2>/dev/null | grep -qx org.xfce.mousepad; then
+  width=$(timeout 5 gsettings get org.xfce.mousepad.state.window width 2>/dev/null || echo 0)
+  if ((width < 700)); then
+    timeout 5 gsettings set org.xfce.mousepad.state.window width 900
+    timeout 5 gsettings set org.xfce.mousepad.state.window height 620
+  fi
+  font=$(timeout 5 gsettings get org.xfce.mousepad.preferences.view font-name 2>/dev/null || echo "''")
+  if [[ $font == "'Monospace 10'" || $font == "''" ]]; then
+    timeout 5 gsettings set org.xfce.mousepad.preferences.view font-name 'WenQuanYi Zen Hei Mono 11'
+  fi
+fi

@@ -1,0 +1,38 @@
+#!/bin/bash
+# Install the preview alongside the dashboard, without starting a session.
+set -Eeuo pipefail
+[[ $(id -u) == 0 ]] || { printf '%s\n' 'Run installation as root' >&2; exit 1; }
+source_dir="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+target=/opt/mipad-desktop
+[[ ! -L $target ]] || { printf '%s\n' 'Refusing a symlink installation prefix' >&2; exit 1; }
+if systemctl is-active --quiet mipad-desktop-preview.service; then
+  printf '%s\n' 'Exit the desktop preview before updating it' >&2
+  exit 1
+fi
+build=$(mktemp -d /tmp/mipad-desktop-install.XXXXXX)
+plugin_build=$(mktemp -d /tmp/latte-decor-install.XXXXXX)
+trap 'rm -rf -- "$build" "$plugin_build"' EXIT
+cmake -S "$source_dir" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$build" -j 2
+cmake -S "$source_dir/wayfire/plugins/latte-decor" -B "$plugin_build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$plugin_build" -j 2
+plugin_dir="$(pkg-config --variable=plugindir wayfire)"
+install -m 755 "$plugin_build/liblatte-decor.so" "$plugin_dir/liblatte-decor.so.new"
+mv -f "$plugin_dir/liblatte-decor.so.new" "$plugin_dir/liblatte-decor.so"
+install -d "$target/build" "$target/scripts" "$target/sway" "$target/wayfire" "$target/foot"
+install -m 755 "$build/mipad-shell" "$target/build/mipad-shell.new"
+mv -f "$target/build/mipad-shell.new" "$target/build/mipad-shell"
+install -m 755 "$source_dir/scripts/desktop-session" "$source_dir/scripts/trial-desktop" "$source_dir/scripts/voice-transcribe" "$target/scripts/"
+install -m 644 "$source_dir/sway/config" "$target/sway/config"
+install -m 644 "$source_dir/wayfire/config.ini" "$target/wayfire/config.ini"
+install -m 644 "$source_dir/foot/foot.ini" "$target/foot/foot.ini"
+if [ ! -d "$target/voice/vosk-model-small-cn-0.22" ]; then
+  install -d "$target/voice"
+  python3 - <<'PY'
+import urllib.request, zipfile
+urllib.request.urlretrieve("https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip", "/tmp/vosk-cn.zip")
+with zipfile.ZipFile("/tmp/vosk-cn.zip") as archive:
+    archive.extractall("/opt/mipad-desktop/voice")
+PY
+fi
+printf '%s\n' 'Desktop preview installed. Dashboard and boot defaults have not changed.'

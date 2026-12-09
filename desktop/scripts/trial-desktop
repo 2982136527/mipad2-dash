@@ -1,0 +1,64 @@
+#!/bin/bash
+# Explicit, bounded preview on tty7. Does not enable a service or change boot.
+set -Eeuo pipefail
+[[ $(id -u) == 0 ]] || { printf '%s\n' 'Run the trial supervisor as root' >&2; exit 1; }
+user=${1:?Specify the local desktop user}
+seconds=${2:-600}
+[[ $seconds =~ ^[0-9]+$ && $seconds -ge 30 && $seconds -le 21600 ]]
+uid=$(id -u "$user")
+[[ $uid != 0 ]]
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+[[ $root == /opt/mipad-desktop ]]
+unit=mipad-desktop-preview
+state=/run/mipad-desktop-trial
+if [[ ${3:-} == --restore ]]; then
+  systemctl stop "$unit.service" >/dev/null 2>&1 || true
+  if [[ -r $state/vt ]]; then chvt "$(<"$state/vt")" || true; fi
+  if [[ -r $state/dashboard-active && $(<"$state/dashboard-active") == yes ]]; then
+    systemctl start mipad-gpu.service
+    systemctl is-active --quiet mipad-gpu.service
+  fi
+  exit 0
+fi
+compositor=${3:-wayfire}
+[[ $compositor == wayfire || $compositor == sway ]]
+exec 9>/run/lock/mipad-desktop-trial.lock
+flock -n 9 || { printf '%s\n' 'A desktop trial is already supervised' >&2; exit 1; }
+! systemctl is-active --quiet "$unit.service" || { printf '%s\n' 'Desktop preview already running' >&2; exit 1; }
+install -d -m 700 "$state"
+cat /sys/class/tty/tty0/active | tr -cd '0-9\n' >"$state/vt"
+systemctl is-active --quiet mipad-gpu.service && printf 'yes\n' >"$state/dashboard-active" || printf 'no\n' >"$state/dashboard-active"
+restore() {
+  "$root/scripts/trial-desktop" "$user" "$seconds" --restore
+}
+trap restore EXIT
+trap 'exit 1' HUP INT TERM
+# Independent rollback survives loss of this launcher/SSH connection.
+# A rollback unit left behind by an interrupted trial blocks a fresh
+# systemd-run ("already loaded"), so clear any stale one first.
+systemctl stop mipad-desktop-rollback.timer >/dev/null 2>&1 || true
+systemctl reset-failed mipad-desktop-rollback.timer >/dev/null 2>&1 || true
+systemctl stop mipad-desktop-rollback.service >/dev/null 2>&1 || true
+systemd-run --quiet --unit=mipad-desktop-rollback --on-active="${seconds}s" \
+  "$root/scripts/trial-desktop" "$user" "$seconds" --restore
+systemctl stop mipad-gpu.service
+if pgrep -x mipad-gpu-dash >/dev/null; then printf '%s\n' 'Dashboard has not released the display' >&2; exit 1; fi
+chvt 7
+systemd-run --quiet --unit="$unit" --service-type=exec --collect \
+  --property="User=$user" --property=PAMName=login \
+  --property=TTYPath=/dev/tty7 --property=StandardInput=tty \
+  --property=TTYReset=yes --property=TTYVHangup=yes \
+  --property=StandardOutput=journal --property=StandardError=journal \
+  --property=KillMode=control-group --property=TimeoutStopSec=10 \
+  --property="RuntimeMaxSec=${seconds}s" \
+  --setenv="LATTE_COMPOSITOR=$compositor" \
+  --setenv=XDG_SESSION_TYPE=wayland --setenv=XDG_SESSION_CLASS=user \
+  --setenv=XDG_SEAT=seat0 --setenv=XDG_VTNR=7 \
+  --setenv="XDG_RUNTIME_DIR=/run/user/$uid" \
+  "$root/scripts/desktop-session"
+printf 'Desktop trial started (%ss). Automatic rollback is armed.\n' "$seconds"
+while :; do
+  status=$(systemctl show "$unit.service" -p ActiveState --value)
+  case "$status" in active|activating|deactivating) sleep 1 ;; *) break ;; esac
+done
+systemctl stop mipad-desktop-rollback.timer >/dev/null 2>&1 || true

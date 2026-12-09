@@ -1,0 +1,63 @@
+#!/bin/bash
+set -Eeuo pipefail
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+[[ $(id -u) != 0 ]] || { printf '%s\n' 'Refusing a root desktop session' >&2; exit 1; }
+: "${XDG_RUNTIME_DIR:?A logind-managed user runtime is required}"
+state="$XDG_RUNTIME_DIR/mipad-desktop"
+mkdir -p "$state"
+chmod 700 "$state"
+if [[ $# == 0 ]]; then
+  exec >>"$state/session.log" 2>&1
+  printf 'Starting desktop session %s on %s\n' "${XDG_SESSION_ID:-missing}" "${XDG_VTNR:-missing}"
+  loginctl show-session "${XDG_SESSION_ID:-missing}" -p Seat -p Active -p VTNr -p Type
+fi
+export QT_QPA_PLATFORM=wayland
+export QSG_RHI_BACKEND=opengl
+export QT_IM_MODULE=wayland
+export GTK_IM_MODULE=wayland
+export XDG_CURRENT_DESKTOP="${LATTE_COMPOSITOR:-wayfire}"
+export XDG_SESSION_DESKTOP=mipad
+export XDG_SESSION_TYPE=wayland
+export GDK_BACKEND=wayland
+export GTK_THEME=Adwaita
+export XCURSOR_SIZE=32
+"$ROOT/scripts/install-theme" || printf '%s\n' 'theme install failed, continuing with defaults' >&2
+export NO_AT_BRIDGE=1
+if [[ ${1:-} == --clients ]]; then
+  : "${WAYLAND_DISPLAY:?Sway must establish the Wayland display}"
+  if [[ ${LATTE_COMPOSITOR:-wayfire} == sway ]]; then : "${SWAYSOCK:?Sway IPC socket is required}"; fi
+  state="$XDG_RUNTIME_DIR/mipad-desktop"
+  mkdir -p "$state"
+  chmod 700 "$state"
+  keyboard_config="$state/keyboard-config"
+  keyboard_data="$state/keyboard-data"
+  mkdir -p "$keyboard_config" "$keyboard_data"
+  GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$keyboard_config" XDG_DATA_HOME="$keyboard_data" \
+    gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
+  GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$keyboard_config" XDG_DATA_HOME="$keyboard_data" \
+    gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us')]"
+  "$ROOT/build/mipad-shell" --keyboard >"$state/keyboard.log" 2>&1 &
+  keyboard_pid=$!
+  cleanup() {
+    kill "$keyboard_pid" 2>/dev/null || true
+    if [[ -n ${LATTE_COMPOSITOR_PID:-} ]]; then kill -TERM "$LATTE_COMPOSITOR_PID" 2>/dev/null || true; fi
+  }
+  trap cleanup EXIT
+  trap 'exit 0' HUP INT TERM
+  "$ROOT/build/mipad-shell" >"$state/shell.log" 2>&1
+elif [[ ${1:-} == --compositor ]]; then
+  export LATTE_COMPOSITOR_PID=$$
+  if [[ ${LATTE_COMPOSITOR:-wayfire} == sway ]]; then
+    exec sway --config "$ROOT/sway/config" --debug
+  else
+    export _WAYFIRE_SOCKET="$state/wayfire.sock"
+    exec wayfire --config "$ROOT/wayfire/config.ini"
+  fi
+else
+  : "${XDG_SESSION_ID:?A PAM/logind graphical session is required}"
+  [[ $(loginctl show-session "$XDG_SESSION_ID" -p Seat --value) == seat0 ]]
+  [[ $(loginctl show-session "$XDG_SESSION_ID" -p Active --value) == yes ]]
+  cd "$HOME"
+  xdg-user-dirs-update
+  exec dbus-run-session -- "$ROOT/scripts/desktop-session" --compositor
+fi

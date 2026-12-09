@@ -1,0 +1,27 @@
+#!/bin/bash
+# Apply the desktop palette to third-party GTK/fontconfig consumers.
+# Idempotent: copies the tracked theme tree into the session user's config so
+# the shell and every app read the same colours, radii and typeface.
+set -Eeuo pipefail
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+install -Dm644 "$ROOT/theme/gtk-3.0/settings.ini" "$config/gtk-3.0/settings.ini"
+install -Dm644 "$ROOT/theme/gtk-3.0/gtk.css"      "$config/gtk-3.0/gtk.css"
+install -Dm644 "$ROOT/theme/gtk-4.0/settings.ini" "$config/gtk-4.0/settings.ini"
+install -Dm644 "$ROOT/theme/fontconfig/fonts.conf" "$config/fontconfig/fonts.conf"
+
+# Third-party per-app defaults (window sizes, editor font).
+"$ROOT/scripts/apply-app-defaults" || true
+
+# btop runs inside foot; give it the same ice palette instead of its own default.
+if command -v btop >/dev/null 2>&1; then
+  install -Dm644 "$ROOT/theme/btop/themes/latte.theme" "$config/btop/themes/latte.theme"
+  if [[ -f $config/btop/btop.conf ]]; then
+    if grep -q '^color_theme' "$config/btop/btop.conf"; then
+      sed -i 's|^color_theme.*|color_theme = "latte"|' "$config/btop/btop.conf"
+    else
+      printf '%s\n' 'color_theme = "latte"' >>"$config/btop/btop.conf"
+    fi
+  fi
+fi
