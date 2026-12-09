@@ -6,7 +6,7 @@ import org.kde.layershell 1.0 as Layers
 
 Window {
     id: root
-    visible: im.active
+    visible: im.visible
     color: "transparent"
     width: Screen.width
     height: 312
@@ -15,7 +15,7 @@ Window {
     Layers.Window.layer: Layers.Window.LayerOverlay
     Layers.Window.anchors: Layers.Window.AnchorBottom |
         Layers.Window.AnchorLeft | Layers.Window.AnchorRight
-    Layers.Window.exclusionZone: 312
+    Layers.Window.exclusionZone: im.visible ? 312 : 0
     Layers.Window.keyboardInteractivity: Layers.Window.KeyboardInteractivityNone
 
     Theme { id: theme }
@@ -425,6 +425,49 @@ Window {
                         id: returnArea
                         anchors.fill: parent
                         onClicked: root.press("return")
+                    }
+                }
+
+                // Fold the keyboard away. Deliberately a full key outside the
+                // typing cluster so a mistyped character never hides the board.
+                Rectangle {
+                    id: hideKey
+                    Layout.preferredWidth: 78
+                    Layout.minimumWidth: theme.touchTarget
+                    Layout.minimumHeight: theme.touchTarget
+                    Layout.fillHeight: true
+                    radius: root.keyRadius
+                    color: hideArea.pressed ? theme.controlDown : root.fnKeySurface
+                    border.width: 1
+                    border.color: hideArea.pressed ? theme.edgeSubtle : theme.divider
+                    scale: hideArea.pressed ? 0.965 : 1.0
+
+                    Behavior on color { ColorAnimation { duration: theme.animFast } }
+                    Behavior on scale { NumberAnimation { duration: 75; easing.type: Easing.OutCubic } }
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 1
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "⌄"
+                            font.family: theme.font
+                            font.pixelSize: 20
+                            color: theme.inkSecondary
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "收起"
+                            font.family: theme.font
+                            font.pixelSize: 11
+                            color: theme.muted
+                        }
+                    }
+
+                    MouseArea {
+                        id: hideArea
+                        anchors.fill: parent
+                        onClicked: im.hide()
                     }
                 }
             }

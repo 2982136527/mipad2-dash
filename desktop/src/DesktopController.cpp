@@ -12,6 +12,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusVariant>
 #undef signals
 #include <gio/gdesktopappinfo.h>
 #define signals Q_SIGNALS
@@ -30,6 +31,7 @@ DesktopController::DesktopController(QObject *parent) : QAbstractListModel(paren
   QDBusConnection::sessionBus().connect(QStringLiteral("sm.puri.OSK0"),QStringLiteral("/sm/puri/OSK0"),
     QStringLiteral("org.freedesktop.DBus.Properties"),QStringLiteral("PropertiesChanged"),this,
     SLOT(keyboardPropertiesChanged(QString,QVariantMap,QStringList)));
+  refreshKeyboardSettings();
   rebuildApplications();
   if(effects_){
     connect(&effectSocket_,&QLocalSocket::connected,this,&DesktopController::refresh);
@@ -278,7 +280,12 @@ void DesktopController::closeWindow(qulonglong containerId) {
 }
 
 void DesktopController::keyboardPropertiesChanged(const QString &interface,const QVariantMap &properties,const QStringList &) {
-  if (interface!=QStringLiteral("sm.puri.OSK0") || !properties.contains(QStringLiteral("Visible"))) return;
+  if (interface!=QStringLiteral("sm.puri.OSK0")) return;
+  if (properties.contains(QStringLiteral("AutoPopup"))) {
+    const bool autoPopup=properties.value(QStringLiteral("AutoPopup")).toBool();
+    if (autoPopupKeyboard_!=autoPopup) { autoPopupKeyboard_=autoPopup; emit autoPopupKeyboardChanged(); }
+  }
+  if (!properties.contains(QStringLiteral("Visible"))) return;
   const bool visible=properties.value(QStringLiteral("Visible")).toBool();
   if (keyboardVisible_!=visible) {
     keyboardVisible_=visible;emit keyboardVisibleChanged();
@@ -289,7 +296,32 @@ void DesktopController::keyboardPropertiesChanged(const QString &interface,const
   }
 }
 
+void DesktopController::refreshKeyboardSettings(){
+  // The keyboard process owns the policy; pull its current state once the shell
+  // starts so the quick-settings switch and the panel button show reality.
+  const QStringList properties{QStringLiteral("Visible"),QStringLiteral("AutoPopup")};
+  for(const auto &name:properties){
+    auto message=QDBusMessage::createMethodCall("sm.puri.OSK0","/sm/puri/OSK0",
+        "org.freedesktop.DBus.Properties","Get");
+    message<<QStringLiteral("sm.puri.OSK0")<<name;
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message,3000),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,watcher,name]{
+      QDBusPendingReply<QDBusVariant> reply=*watcher;
+      watcher->deleteLater();
+      if(reply.isError())return;
+      const bool value=reply.value().variant().toBool();
+      if(name==QStringLiteral("AutoPopup")&&autoPopupKeyboard_!=value){
+        autoPopupKeyboard_=value;emit autoPopupKeyboardChanged();
+      }else if(name==QStringLiteral("Visible")&&keyboardVisible_!=value){
+        keyboardVisible_=value;emit keyboardVisibleChanged();
+      }
+    });
+  }
+}
+
 void DesktopController::setKeyboardVisible(bool visible){
+  // Explicit user action: the panel button and the sheet switch always win over
+  // the auto-popup policy.
   auto message=QDBusMessage::createMethodCall("sm.puri.OSK0","/sm/puri/OSK0","sm.puri.OSK0","SetVisible");
   message<<visible;
   auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message,2000),this);
@@ -299,8 +331,22 @@ void DesktopController::setKeyboardVisible(bool visible){
     watcher->deleteLater();
   });
 }
-void DesktopController::showKeyboard(){if(!physicalTypingKeyboardPresent())setKeyboardVisible(true);}
+void DesktopController::showKeyboard(){
+  // Application/QML focus asking for a keyboard: the keyboard process decides
+  // whether auto-popup is allowed, so no policy lives here.
+  if(physicalTypingKeyboardPresent())return;
+  auto message=QDBusMessage::createMethodCall("sm.puri.OSK0","/sm/puri/OSK0","sm.puri.OSK0","RequestVisible");
+  QDBusConnection::sessionBus().asyncCall(message,2000);
+}
 void DesktopController::toggleKeyboard(){setKeyboardVisible(!keyboardVisible_);}
+void DesktopController::hideKeyboard(){setKeyboardVisible(false);}
+void DesktopController::setAutoPopupKeyboard(bool enabled){
+  if(autoPopupKeyboard_==enabled)return;
+  autoPopupKeyboard_=enabled;emit autoPopupKeyboardChanged();
+  auto message=QDBusMessage::createMethodCall("sm.puri.OSK0","/sm/puri/OSK0","sm.puri.OSK0","SetAutoPopup");
+  message<<enabled;
+  QDBusConnection::sessionBus().asyncCall(message,2000);
+}
 
 void DesktopController::requestQuit() { quitRequested_=true;QCoreApplication::quit(); }
 

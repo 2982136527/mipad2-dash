@@ -1593,6 +1593,77 @@ QtObject {
                 }
             }
 
+            // Screen-keyboard behaviour: auto-popup switch (persisted in the
+            // keyboard process; the panel keyboard button stays a manual toggle)
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 64
+                radius: 16
+                color: "#88ffffff"
+                border.color: root.theme.edgeBright
+                border.width: 1
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
+                        radius: 18
+                        color: desktop.autoPopupKeyboard ? root.theme.accent : "#245c738f"
+                        Glyph {
+                            anchors.centerIn: parent
+                            name: "keyboard"
+                            width: 18; height: 18
+                            color: desktop.autoPopupKeyboard ? "#ffffff" : root.theme.muted
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label { text: "自动弹出键盘"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Label {
+                            Layout.fillWidth: true
+                            text: desktop.autoPopupKeyboard ? "点输入框时自动弹出" : "只在点顶栏键盘按钮时弹出"
+                            font.pixelSize: 11
+                            color: root.theme.muted
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Rectangle {
+                        id: autoPopupSwitch
+                        Layout.preferredWidth: 52
+                        Layout.preferredHeight: 30
+                        radius: 15
+                        color: desktop.autoPopupKeyboard ? root.theme.accent : "#335c738f"
+                        border.width: 1
+                        border.color: desktop.autoPopupKeyboard ? Qt.rgba(1, 1, 1, 0.30) : root.theme.divider
+
+                        Behavior on color { ColorAnimation { duration: root.theme.animFast } }
+
+                        Rectangle {
+                            width: 24; height: 24; radius: 12
+                            y: 3
+                            x: desktop.autoPopupKeyboard ? autoPopupSwitch.width - 27 : 3
+                            color: "#ffffff"
+                            border.width: 1
+                            border.color: Qt.rgba(0, 0, 0, 0.08)
+                            Behavior on x { NumberAnimation { duration: root.theme.animFast; easing.type: Easing.OutCubic } }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: desktop.autoPopupKeyboard = !desktop.autoPopupKeyboard
+                        }
+                    }
+                }
+            }
+
             // Brightness control card
             Rectangle {
                 Layout.fillWidth: true

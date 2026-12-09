@@ -24,6 +24,7 @@ class DesktopController final : public QAbstractListModel {
   Q_PROPERTY(QString error READ error NOTIFY errorChanged)
   Q_PROPERTY(bool refreshBusy READ refreshBusy NOTIFY refreshBusyChanged)
   Q_PROPERTY(bool keyboardVisible READ keyboardVisible NOTIFY keyboardVisibleChanged)
+  Q_PROPERTY(bool autoPopupKeyboard READ autoPopupKeyboard WRITE setAutoPopupKeyboard NOTIFY autoPopupKeyboardChanged)
   Q_PROPERTY(bool dashboardPaused READ dashboardPaused CONSTANT)
 
  public:
@@ -39,9 +40,12 @@ class DesktopController final : public QAbstractListModel {
   QString error() const { return error_; }
   bool refreshBusy() const { return refreshBusy_; }
   bool keyboardVisible() const { return keyboardVisible_; }
+  bool autoPopupKeyboard() const { return autoPopupKeyboard_; }
+  void setAutoPopupKeyboard(bool enabled);
   bool dashboardPaused() const;
   Q_INVOKABLE void toggleKeyboard();
   Q_INVOKABLE void showKeyboard();
+  Q_INVOKABLE void hideKeyboard();
 
   Q_INVOKABLE void refresh();
   Q_INVOKABLE void launch(const QString &desktopId);
@@ -60,12 +64,14 @@ class DesktopController final : public QAbstractListModel {
   void errorChanged();
   void refreshBusyChanged();
   void keyboardVisibleChanged();
+  void autoPopupKeyboardChanged();
 
  private slots:
   void ipcReadyRead();
   void ipcFinished(int exitCode, QProcess::ExitStatus status);
   void subscriptionReadyRead();
   void scheduleRefresh();
+  void refreshKeyboardSettings();
   void keyboardPropertiesChanged(const QString &interface,const QVariantMap &properties,const QStringList &invalidated);
 
  private:
@@ -103,4 +109,5 @@ class DesktopController final : public QAbstractListModel {
   bool refreshBusy_ = false;
   bool quitRequested_ = false;
   bool keyboardVisible_ = false;
+  bool autoPopupKeyboard_ = true;
 };

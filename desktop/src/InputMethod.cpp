@@ -2,6 +2,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDebug>
+#include <QSettings>
 #include <QFile>
 #include <QStandardPaths>
 #include <QGuiApplication>
@@ -32,6 +33,8 @@ InputMethod::InputMethod(QObject *parent):QObject(parent) {
   registry_=wl_display_get_registry(display_);
   wl_registry_add_listener(registry_,&registryListener,this);
   wl_display_roundtrip(display_);
+  QSettings settings;
+  autoPopup_=settings.value(QStringLiteral("keyboard/auto-popup"),true).toBool();
   auto bus=QDBusConnection::sessionBus();
   if(bus.registerService(QStringLiteral("sm.puri.OSK0")))
     bus.registerObject(QStringLiteral("/sm/puri/OSK0"),this,
@@ -57,10 +60,10 @@ void InputMethod::onActivate(void *data, zwp_input_method_v1 *, zwp_input_method
   self->context_=ctx;
   self->active_=true;
   emit self->activeChanged();
-  QDBusMessage signal=QDBusMessage::createSignal(QStringLiteral("/sm/puri/OSK0"),
-      QStringLiteral("org.freedesktop.DBus.Properties"),QStringLiteral("PropertiesChanged"));
-  signal<<QStringLiteral("sm.puri.OSK0")<<QVariantMap{{QStringLiteral("Visible"),true}}<<QStringList();
-  QDBusConnection::sessionBus().send(signal);
+  // A fresh text request clears the "user folded me away" latch; whether that
+  // raises the keyboard is the auto-popup switch's call.
+  self->dismissed_=false;
+  if(self->autoPopup_)self->applyVisible(true,false);
 }
 
 void InputMethod::onDeactivate(void *data, zwp_input_method_v1 *, zwp_input_method_context_v1 *ctx) {
@@ -68,14 +71,52 @@ void InputMethod::onDeactivate(void *data, zwp_input_method_v1 *, zwp_input_meth
   if(self->context_==ctx){zwp_input_method_context_v1_destroy(self->context_);self->context_=nullptr;}
   self->active_=false;
   emit self->activeChanged();
+  self->dismissed_=false;
+  self->applyVisible(false,false);
+}
+
+void InputMethod::publishProperties() {
   QDBusMessage signal=QDBusMessage::createSignal(QStringLiteral("/sm/puri/OSK0"),
       QStringLiteral("org.freedesktop.DBus.Properties"),QStringLiteral("PropertiesChanged"));
-  signal<<QStringLiteral("sm.puri.OSK0")<<QVariantMap{{QStringLiteral("Visible"),false}}<<QStringList();
+  signal<<QStringLiteral("sm.puri.OSK0")
+        <<QVariantMap{{QStringLiteral("Visible"),visible_},{QStringLiteral("AutoPopup"),autoPopup_}}
+        <<QStringList();
   QDBusConnection::sessionBus().send(signal);
 }
 
+void InputMethod::applyVisible(bool visible,bool byUser) {
+  // Hiding on the user's own tap latches, so the field they are still typing in
+  // cannot immediately raise the keyboard again.
+  if(byUser)dismissed_=!visible;
+  if(visible_==visible)return;
+  visible_=visible;
+  emit visibleChanged();
+  publishProperties();
+}
+
 void InputMethod::SetVisible(bool visible) {
-  if(!visible)return;
+  applyVisible(visible,true);
+}
+
+void InputMethod::RequestVisible() {
+  // An application asked for a keyboard: obey the auto-popup switch, and stay
+  // hidden when the user already folded it away for this field.
+  dismissed_=false;
+  if(autoPopup_)applyVisible(true,false);
+}
+
+void InputMethod::SetAutoPopup(bool enabled) {
+  if(autoPopup_==enabled)return;
+  autoPopup_=enabled;
+  QSettings settings;
+  settings.setValue(QStringLiteral("keyboard/auto-popup"),autoPopup_);
+  settings.sync();
+  emit autoPopupChanged();
+  publishProperties();
+}
+
+void InputMethod::hide() {
+  applyVisible(false,true);
 }
 
 QString InputMethod::voicePath() {
