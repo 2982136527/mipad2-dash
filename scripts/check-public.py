@@ -14,9 +14,11 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-TOP_FILES = {".gitignore", "Makefile", "README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md", "THIRD_PARTY.md"}
-DIRECTORIES = {"src", "tests", "scripts", "docs", "etc", ".github"}
-SUFFIXES = {".c", ".h", ".py", ".md", ".yml", ".yaml", ".example", ".in"}
+TOP_FILES = {".gitignore", "Makefile", "README.md", "LICENSE", "SECURITY.md", "CONTRIBUTING.md", "THIRD_PARTY.md", "CMakeLists.txt"}
+ALLOWED_NAMES = {"CMakeLists.txt", "foot.ini", "config", "config.ini", "preflight", ".gitignore"}
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+DIRECTORIES = {"src", "tests", "scripts", "docs", "etc", ".github", "desktop"}
+SUFFIXES = {".c", ".h", ".py", ".md", ".yml", ".yaml", ".example", ".in", ".qml", ".cpp", ".hpp", ".ini", ".conf", ".css", ".theme", ".timer", ".service"}
 IGNORED = {".git", ".build", "__pycache__"}
 BLOCKED_PARTS = {"screenshots", "drivers", "keys", "local", "perf-results", ".env", "config.env"}
 PATTERNS = [
@@ -36,8 +38,13 @@ def findings(name, data):
     path = Path(name)
     if (path.parts[0] not in DIRECTORIES and name not in TOP_FILES) or any(part in BLOCKED_PARTS for part in path.parts):
         problems.append((name, 0, "not in release path allowlist"))
-    if name not in TOP_FILES and path.suffix not in SUFFIXES:
+    is_asset = path.suffix.lower() in IMAGE_SUFFIXES and path.parts[:2] == ("desktop", "assets")
+    if path.suffix.lower() in IMAGE_SUFFIXES and not is_asset:
+        problems.append((name, 0, "image outside desktop/assets"))
+    if not is_asset and name not in TOP_FILES and path.name not in ALLOWED_NAMES and path.suffix not in SUFFIXES and "." in path.name:
         problems.append((name, 0, "not an allowed source/document type"))
+    if is_asset:
+        return problems
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -53,7 +60,6 @@ def findings(name, data):
                 address = ipaddress.ip_address(match.group())
             except ValueError:
                 continue
-            # Only loopback/unspecified and RFC 5737 documentation ranges are permitted.
             docs = any(address in ipaddress.ip_network(network) for network in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"))
             if not (address.is_loopback or address.is_unspecified or docs):
                 problems.append((name, number, "non-documentation IP address"))

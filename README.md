@@ -170,3 +170,47 @@ sudo systemctl daemon-reload
 - [第三方与驱动边界](THIRD_PARTY.md)
 
 用户态源码采用 [MIT License](LICENSE)。原开发目录中的 GPL 内核驱动不包含在此公开版本，也不是安装依赖；系统驱动、字体、Mesa 和其他依赖保留各自许可证。
+
+## 桌面套件（Wayland / Wayfire，`desktop/`）
+
+`desktop/` 是同一台小米平板 2（设备代号 `latte`，故内部命名保留 `latte-shell`/`latte-decor`）上的实验性 Wayland 桌面：Wayfire 0.9 + 自研 `latte-decor` 服务端装饰（玻璃标题栏/左侧红黄绿/顶部圆角），Qt 6.6+ 与 LayerShellQt 实现的玻璃 Shell（顶栏/小组件/Dock/文件管理器/键盘），配合 `foot`、`thunar`、`squeekboard`。它与上面的 DRM 直渲仪表盘是两个独立前端，可单独安装。
+
+> 设备代号 `latte` 只是机型来源说明，不含个人信息。
+
+### 依赖（Debian 13，x86_64）
+
+```bash
+sudo apt-get install --no-install-recommends \
+  sway swaybg wayfire squeekboard foot thunar mousepad xdg-user-dirs grim wayland-utils libnotify-bin \
+  qt6-base-dev qt6-declarative-dev qt6-wayland qt6-svg-plugins layer-shell-qt \
+  liblayershellqtinterface-dev qml6-module-qtquick qml6-module-qtquick-controls \
+  qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-effects \
+  qml6-module-qtqml-workerscript libglib2.0-dev cmake ninja-build pkg-config wayfire-dev \
+  adwaita-icon-theme fonts-dejavu-core fonts-wqy-zenhei
+```
+
+### 预检（只读）
+
+```bash
+python3 scripts/preflight        # 0=通过 1=硬性不满足 2=仅警告
+```
+
+### 构建与安装
+
+```bash
+cmake -S desktop -B desktop/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build desktop/build -j2
+sudo desktop/scripts/install-preview      # 安装到 /opt/mipad-desktop，不启用任何服务
+```
+
+### 运行（带超时回滚）
+
+桌面预览必须在真实 Wayland/DRM 环境、以带超时回滚的监管方式启动，避免停留在无监管会话：
+
+```bash
+sudo desktop/scripts/trial-desktop <用户名> 3600   # 1 小时后自动回滚
+```
+
+`latte-rounding` 圆角插件会在真机上卡死，**未包含在本发行版中，请勿从旧版本复制进来启用**。
+
+掉线自愈（Wi-Fi 看门狗、NetworkManager 掉线重启网络等）为设备专属运维，不在本仓库内提供；本项目只交付桌面与仪表盘本身，不修改系统网络配置。
