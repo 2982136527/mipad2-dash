@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.25)
+project(mipad_desktop LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Network)
+find_package(LayerShellQt REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+set(INPUT_METHOD_XML /usr/share/wayland-protocols/unstable/input-method/input-method-unstable-v1.xml)
+set(INPUT_METHOD_GEN ${CMAKE_CURRENT_BINARY_DIR}/input-method-v1)
+add_custom_command(OUTPUT ${INPUT_METHOD_GEN}-client.h
+  COMMAND ${WAYLAND_SCANNER} client-header ${INPUT_METHOD_XML} ${INPUT_METHOD_GEN}-client.h
+  DEPENDS ${INPUT_METHOD_XML})
+add_custom_command(OUTPUT ${INPUT_METHOD_GEN}-protocol.c
+  COMMAND ${WAYLAND_SCANNER} private-code ${INPUT_METHOD_XML} ${INPUT_METHOD_GEN}-protocol.c
+  DEPENDS ${INPUT_METHOD_XML})
+add_library(input-method-proto STATIC ${INPUT_METHOD_GEN}-protocol.c)
+target_include_directories(input-method-proto PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(input-method-proto PUBLIC PkgConfig::WAYLAND_CLIENT)
+qt_add_executable(mipad-shell src/main.cpp src/DesktopController.cpp src/SystemStatus.cpp src/FileModel.cpp
+  src/InputMethod.cpp ${INPUT_METHOD_GEN}-client.h)
+target_include_directories(mipad-shell PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(mipad-shell PRIVATE input-method-proto)
+qt_add_qml_module(mipad-shell URI MiPad.Shell VERSION 1.0 RESOURCE_PREFIX /qt/qml QML_FILES qml/Main.qml qml/Theme.qml qml/Glass.qml qml/Glyph.qml qml/Meter.qml qml/AppIcon.qml qml/Files.qml qml/Keyboard.qml)
+file(GLOB_RECURSE LATTE_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/*")
+if(LATTE_ASSETS)
+  qt_add_resources(mipad-shell latte_assets PREFIX "/latte" BASE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${LATTE_ASSETS})
+endif()
+target_link_libraries(mipad-shell PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network LayerShellQt::Interface PkgConfig::GIO PkgConfig::WAYLAND_CLIENT)

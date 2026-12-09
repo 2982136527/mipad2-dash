@@ -1,0 +1,23 @@
+# Standalone preview configuration; never replaces the user's sway config.
+set $mod Mod4
+font pango:DejaVu Sans 11
+output DSI-1 transform 90 scale 1.5
+output * bg #152831 solid_color
+input type:touch map_to_output DSI-1
+input type:keyboard xkb_layout us
+seat * hide_cursor 3000
+workspace_layout tabbed
+default_border normal 2
+default_floating_border normal 2
+gaps inner 10
+gaps outer 10
+client.focused #83d6c8 #244b50 #e4e9ec #83d6c8 #83d6c8
+client.unfocused #334b52 #1b2c34 #a8b6ba #334b52 #334b52
+client.focused_inactive #334b52 #1b2c34 #a8b6ba #334b52 #334b52
+bindsym $mod+Return exec foot
+bindsym $mod+e exec thunar
+bindsym $mod+Shift+q kill
+bindsym $mod+Tab focus next
+bindsym $mod+Shift+Escape exit
+bindsym XF86PowerOff nop
+exec /opt/mipad-desktop/scripts/desktop-session --clients

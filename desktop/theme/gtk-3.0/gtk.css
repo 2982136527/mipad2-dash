@@ -1,0 +1,482 @@
+/* latte-gtk: drag GTK3 apps onto the mipad-shell glass palette.
+ * Tokens come from desktop/qml/Theme.qml so the shell and third-party windows
+ * share one set of colours, radii and type. Adwaita stays the structural theme;
+ * this file only overrides paint. */
+
+@define-color latte_ink #16263b;
+@define-color latte_ink2 #384e68;
+@define-color latte_muted #5c738f;
+@define-color latte_accent #2b7ff7;
+@define-color latte_accent_press #1e68d4;
+@define-color latte_glass #f6faff;
+@define-color latte_glass_edge #e4f0fd;
+@define-color latte_sidebar #e9f3ff;
+@define-color latte_content #ffffff;
+@define-color latte_divider rgba(38, 48, 78, 0.22);
+
+* {
+    font-family: "WenQuanYi Zen Hei";
+}
+
+link,
+button.link {
+    color: @latte_accent;
+}
+
+/************ windows and surfaces ************/
+
+window,
+.background {
+    background-color: @latte_glass;
+    color: @latte_ink;
+}
+
+window.csd {
+    border-radius: 20px 20px 0 0;
+}
+
+window.solid-csd,
+.solid-csd .background {
+    border-radius: 20px 20px 0 0;
+}
+
+headerbar,
+.titlebar,
+actionbar > revealer > box {
+    min-height: 36px;
+    padding: 0 8px;
+    background-image: linear-gradient(to bottom, #f5f9ff, #e9f3ff);
+    background-color: @latte_glass;
+    border: none;
+    border-bottom: 1px solid @latte_divider;
+    box-shadow: none;
+    color: @latte_ink;
+    border-radius: 20px 20px 0 0;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+    background-image: linear-gradient(to bottom, #f7fbff, #eff6ff);
+    color: @latte_muted;
+}
+
+headerbar .title,
+.titlebar .title {
+    font-size: 13px;
+    font-weight: bold;
+    color: @latte_ink;
+}
+
+headerbar .subtitle {
+    font-size: 11px;
+    color: @latte_muted;
+}
+
+/* traffic lights, mirroring latte-decor: close / minimize / maximize at left */
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+    min-width: 13px;
+    min-height: 13px;
+    padding: 0;
+    margin: 0 6px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    background-image: none;
+    box-shadow: none;
+    color: transparent;
+}
+
+button.titlebutton.close {
+    background-color: #ff5f57;
+    border-color: #e0443e;
+}
+
+button.titlebutton.minimize {
+    background-color: #febc2e;
+    border-color: #d89e24;
+}
+
+button.titlebutton.maximize,
+button.titlebutton.restore {
+    background-color: #28c840;
+    border-color: #1aab29;
+}
+
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover {
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.05));
+}
+
+/************ raised containers ************/
+
+.toolbar,
+toolbar,
+.toolbar.vertical {
+    background-image: linear-gradient(to bottom, #f7fbff, #eef6ff);
+    background-color: @latte_glass;
+    border-bottom: 1px solid @latte_divider;
+    padding: 3px;
+    color: @latte_ink;
+}
+
+frame > border,
+.frame {
+    border: 1px solid rgba(38, 48, 78, 0.16);
+    border-radius: 11px;
+}
+
+.card,
+.app-notification,
+popover.background {
+    background-color: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(38, 48, 78, 0.14);
+    border-radius: 22px;
+    box-shadow: 0 6px 22px rgba(22, 38, 59, 0.16);
+}
+
+.app-notification {
+    padding: 8px;
+}
+
+/************ text ************/
+
+label {
+    color: @latte_ink;
+}
+
+label:disabled,
+label.dim-label {
+    color: @latte_muted;
+}
+
+label:selected {
+    background-color: alpha(@latte_accent, 0.22);
+    color: @latte_ink;
+}
+
+/************ buttons ************/
+
+button {
+    min-height: 30px;
+    min-width: 30px;
+    padding: 4px 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(38, 48, 78, 0.18);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.96), rgba(233, 243, 255, 0.96));
+    background-color: @latte_glass;
+    color: @latte_ink;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+button:hover {
+    background-image: linear-gradient(to bottom, #ffffff, #eef6ff);
+    border-color: alpha(@latte_accent, 0.45);
+}
+
+button:active,
+button:checked {
+    background-image: linear-gradient(to bottom, #dceafc, #cfe2fa);
+    border-color: alpha(@latte_accent, 0.55);
+    color: @latte_ink;
+    box-shadow: none;
+}
+
+button:disabled {
+    background-image: none;
+    background-color: rgba(240, 245, 252, 0.7);
+    border-color: rgba(38, 48, 78, 0.10);
+    color: @latte_muted;
+}
+
+button.suggested-action {
+    background-image: linear-gradient(to bottom, #3b8bff, #2b7ff7);
+    border-color: @latte_accent_press;
+    color: #ffffff;
+}
+
+button.suggested-action:hover {
+    background-image: linear-gradient(to bottom, #4b96ff, #2b7ff7);
+}
+
+button.destructive-action {
+    background-image: linear-gradient(to bottom, #e8566a, #e24d5c);
+    border-color: #c53c4a;
+    color: #ffffff;
+}
+
+button.flat {
+    background-image: none;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+button.flat:hover {
+    background-color: rgba(43, 127, 247, 0.12);
+}
+
+/************ entries ************/
+
+entry,
+spinbutton,
+combobox entry {
+    min-height: 32px;
+    padding: 2px 10px;
+    border-radius: 11px;
+    border: 1px solid rgba(38, 48, 78, 0.20);
+    background-color: rgba(255, 255, 255, 0.94);
+    color: @latte_ink;
+    box-shadow: none;
+}
+
+entry:focus,
+spinbutton:focus {
+    border-color: @latte_accent;
+    box-shadow: 0 0 0 2px alpha(@latte_accent, 0.18);
+}
+
+entry selection,
+label selection,
+textview text selection {
+    background-color: @latte_accent;
+    color: #ffffff;
+}
+
+/************ lists, trees, sidebars ************/
+
+list,
+listbox,
+treeview.view,
+iconview,
+.view {
+    background-color: @latte_content;
+    color: @latte_ink;
+    border-radius: 0;
+}
+
+treeview.view:hover,
+list row:hover,
+flowboxchild:hover {
+    background-color: rgba(43, 127, 247, 0.08);
+}
+
+treeview.view:selected,
+list row:selected,
+flowboxchild:selected,
+iconview:selected,
+.view:selected {
+    background-color: @latte_accent;
+    color: #ffffff;
+}
+
+treeview.view:selected:focus,
+list row:selected:focus {
+    background-color: @latte_accent_press;
+    color: #ffffff;
+}
+
+treeview header button {
+    border-radius: 0;
+    border-width: 0 0 1px 0;
+    border-color: @latte_divider;
+    background-image: none;
+    background-color: @latte_glass;
+    color: @latte_ink2;
+    font-weight: bold;
+    padding: 4px 8px;
+}
+
+treeview.view separator {
+    color: @latte_divider;
+}
+
+paned > separator {
+    background-image: none;
+    background-color: @latte_divider;
+    min-width: 1px;
+    min-height: 1px;
+}
+
+placessidebar,
+placessidebar list {
+    background-color: @latte_sidebar;
+    color: @latte_ink;
+    border: none;
+}
+
+placessidebar row {
+    border-radius: 11px;
+    margin: 2px 6px;
+    padding: 2px 6px;
+    min-height: 34px;
+}
+
+placessidebar row:selected {
+    background-color: alpha(@latte_accent, 0.18);
+    color: @latte_ink;
+    font-weight: bold;
+}
+
+placessidebar row:hover {
+    background-color: alpha(@latte_accent, 0.10);
+}
+
+/************ menus ************/
+
+menubar {
+    background-image: linear-gradient(to bottom, #f7fbff, #eef6ff);
+    background-color: @latte_glass;
+    border-bottom: 1px solid @latte_divider;
+    color: @latte_ink;
+    padding: 1px 4px;
+}
+
+menubar > menuitem {
+    border-radius: 8px;
+    padding: 3px 8px;
+}
+
+menubar > menuitem:hover {
+    background-color: alpha(@latte_accent, 0.16);
+}
+
+menu,
+.menu,
+popover,
+popover.background {
+    background-color: rgba(252, 253, 255, 0.97);
+    border: 1px solid rgba(38, 48, 78, 0.16);
+    border-radius: 12px;
+    padding: 4px;
+    color: @latte_ink;
+}
+
+menu menuitem,
+.menu menuitem {
+    border-radius: 8px;
+    padding: 5px 10px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover {
+    background-color: alpha(@latte_accent, 0.16);
+    color: @latte_ink;
+}
+
+menu separator {
+    background-color: @latte_divider;
+    min-height: 1px;
+    margin: 3px 4px;
+}
+
+/************ notebook / tabs ************/
+
+notebook > header {
+    background-color: @latte_glass;
+    border-color: @latte_divider;
+}
+
+notebook > header > tabs > tab {
+    border-radius: 11px 11px 0 0;
+    padding: 4px 12px;
+    color: @latte_ink2;
+}
+
+notebook > header > tabs > tab:checked {
+    background-color: @latte_content;
+    color: @latte_ink;
+    font-weight: bold;
+}
+
+/************ scrollbars ************/
+
+scrollbar {
+    background-color: transparent;
+    border: none;
+}
+
+scrollbar slider {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: 99px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    background-color: rgba(38, 48, 78, 0.28);
+}
+
+scrollbar slider:hover {
+    background-color: rgba(38, 48, 78, 0.42);
+}
+
+scrollbar trough {
+    background-color: rgba(38, 48, 78, 0.06);
+    border-radius: 99px;
+}
+
+/************ misc ************/
+
+tooltip,
+tooltip.background {
+    background-color: rgba(22, 38, 59, 0.92);
+    color: #ffffff;
+    border-radius: 8px;
+    border: none;
+    padding: 4px 8px;
+}
+
+switch {
+    border-radius: 99px;
+    background-color: rgba(38, 48, 78, 0.18);
+    border: none;
+}
+
+switch:checked {
+    background-color: @latte_accent;
+}
+
+switch slider {
+    border-radius: 99px;
+    background-color: #ffffff;
+    border: none;
+}
+
+progressbar trough {
+    border-radius: 99px;
+    background-color: rgba(38, 48, 78, 0.12);
+}
+
+progressbar progress {
+    border-radius: 99px;
+    background-color: @latte_accent;
+}
+
+check,
+radio {
+    border-radius: 4px;
+    border: 1px solid rgba(38, 48, 78, 0.30);
+    background-color: #ffffff;
+}
+
+check:checked,
+radio:checked {
+    background-color: @latte_accent;
+    border-color: @latte_accent;
+    color: #ffffff;
+}
+
+separator {
+    background-color: @latte_divider;
+    min-width: 1px;
+    min-height: 1px;
+}
+
+statusbar {
+    background-color: @latte_glass;
+    border-top: 1px solid @latte_divider;
+    color: @latte_ink2;
+}
+
+infobar {
+    border-radius: 11px;
+    border: 1px solid @latte_divider;
+}
